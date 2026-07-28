@@ -33,7 +33,28 @@ const bookSchema = z.object({
   Status: z.string().optional().default('Draft'),
 });
 
-const updateSchema = bookSchema.partial().extend({
+// Deliberately not bookSchema.partial(): several bookSchema fields carry
+// .default(''), and .partial() only relaxes required-ness — it doesn't drop
+// the default. An omitted field would still get parsed in as '' and silently
+// clobber the existing value on a partial PUT (e.g. a status-only update).
+// This schema has no defaults, so an omitted key stays absent from
+// parsed.data and updateBook's merge leaves the existing value untouched.
+const updateSchema = z.object({
+  AuthorName: z.string().min(1, 'Author name is required').optional(),
+  PenName: z.string().optional(),
+  ContributorName: z.string().optional(),
+  BookTitle: z.string().min(1, 'Book title is required').optional(),
+  Subtitle: z.string().optional(),
+  Language: z.string().optional(),
+  Genre: z.string().optional(),
+  Subcategories: z.string().optional(),
+  TargetAudience: z.string().min(1, 'Target audience is required').optional(),
+  PublishingType: z.string().min(1, 'Publishing type is required').optional(),
+  TrimSize: z.string().optional(),
+  AboutTheBook: z.string().optional(),
+  AboutTheAuthor: z.string().optional(),
+  AuthorInstructions: z.string().optional(),
+  Status: z.string().optional(),
   expectedUpdatedAt: z.string().optional(),
 });
 

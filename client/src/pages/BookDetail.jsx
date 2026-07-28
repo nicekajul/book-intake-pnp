@@ -4,6 +4,7 @@ import { api } from '../lib/api.js';
 import { useAuth, can } from '../lib/AuthContext.jsx';
 import { useToast } from '../lib/ToastContext.jsx';
 import Badge from '../components/Badge.jsx';
+import { STATUSES, STATUS_BADGE_CLASSES } from '../constants/bookOptions.js';
 
 function Field({ label, value, multiline }) {
   return (
@@ -22,6 +23,7 @@ export default function BookDetail() {
   const [record, setRecord] = useState(null);
   const [error, setError] = useState('');
   const [deleting, setDeleting] = useState(false);
+  const [statusSaving, setStatusSaving] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -45,6 +47,27 @@ export default function BookDetail() {
       toast.error(err.message);
     } finally {
       setDeleting(false);
+    }
+  };
+
+  const handleStatusChange = async (newStatus) => {
+    if (!record || newStatus === record.Status) return;
+    setStatusSaving(true);
+    try {
+      const res = await api.put(`/books/${id}`, {
+        Status: newStatus,
+        expectedUpdatedAt: record.UpdatedAt,
+      });
+      setRecord(res.record);
+      toast.success(`Status changed to "${newStatus}".`);
+    } catch (err) {
+      if (err.status === 409) {
+        toast.error('Someone else edited this record since you loaded it. Refresh and try again.');
+      } else {
+        toast.error(err.message);
+      }
+    } finally {
+      setStatusSaving(false);
     }
   };
 
@@ -76,8 +99,23 @@ export default function BookDetail() {
             ← Back to records
           </Link>
           <h1 className="page-title mt-2">{record.BookTitle}</h1>
-          <div className="mt-1">
-            <Badge status={record.Status} />
+          <div className="mt-2">
+            {can(user, 'edit') ? (
+              <select
+                className={`badge border-0 pr-6 cursor-pointer ${STATUS_BADGE_CLASSES[record.Status] || 'bg-gray-100 text-gray-700'}`}
+                value={record.Status}
+                disabled={statusSaving}
+                onChange={(e) => handleStatusChange(e.target.value)}
+              >
+                {STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <Badge status={record.Status} />
+            )}
           </div>
         </div>
         <div className="flex gap-2">
