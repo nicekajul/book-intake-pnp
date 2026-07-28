@@ -116,6 +116,44 @@ Serve `client/dist` behind whatever static host / reverse proxy you use, and poi
 it at the Express server's `/api` routes. Set `NODE_ENV=production` on the server
 so auth cookies are marked `secure`.
 
+## Deploying to Vercel
+
+The repo is set up as a single Vercel project that serves the built client as a
+static site and the Express API as one serverless function:
+
+- `api/index.js` — the serverless entrypoint; it just imports the Express app
+  from `server/src/app.js`. All routing still happens inside Express, so
+  adding a route under `server/src/routes/` doesn't require touching this file.
+- `vercel.json` — installs both `client/` and `server/`'s dependencies, builds
+  only the client (`client/dist`), and rewrites every `/api/*` request to the
+  one serverless function so the client and API share a single domain.
+
+To deploy:
+
+1. In the [Vercel dashboard](https://vercel.com/new), import this GitHub repo.
+   Leave the Root Directory as the repo root — `vercel.json` handles the rest.
+2. Under **Project Settings > Environment Variables**, add:
+   - `APPS_SCRIPT_URL`
+   - `APPS_SCRIPT_SECRET`
+   - `JWT_SECRET`
+   - `JWT_EXPIRES_IN` (e.g. `8h`)
+   - `BCRYPT_ROUNDS` (e.g. `12`)
+   - `CLIENT_ORIGIN` — set this to your Vercel deployment's URL (e.g.
+     `https://your-project.vercel.app`) once you know it. Since the client and
+     API share one domain on Vercel, requests are same-origin either way, but
+     it's still used for the CORS header.
+3. Deploy. On the first deploy you won't know the final URL yet for
+   `CLIENT_ORIGIN` — deploy once, copy the assigned `.vercel.app` URL, set the
+   env var, and redeploy (or add your custom domain and use that instead).
+
+**Known limitation:** `express-rate-limit`'s login rate limiter keeps its
+counters in memory. On Vercel, each serverless invocation can run in a fresh,
+isolated instance, so the limit is enforced per-instance rather than
+globally — it still throttles a single attacker hammering one warm instance,
+but isn't a hard global cap the way it is in the single-process local/VM
+deployment. If you need a strict global limit in production, swap the limiter
+for one backed by an external store (e.g. Upstash Redis).
+
 ## Troubleshooting
 
 - **"Apps Script returned a non-JSON response"** — the deployment URL is wrong,
