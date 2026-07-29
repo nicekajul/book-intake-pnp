@@ -51,6 +51,8 @@ export const PUBLISHING_TYPES = [
   'FC Premium',
   'Assisted FC Basic',
   'Assisted FC Premium',
+  'eBook (stand-alone)',
+  'Audiobook',
 ];
 
 export const TRIM_SIZES = [
