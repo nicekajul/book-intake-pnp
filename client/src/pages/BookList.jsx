@@ -21,6 +21,49 @@ function exportCsv(records) {
   URL.revokeObjectURL(url);
 }
 
+// ISO week (input type="week" gives e.g. "2026-W05"): Monday of week 1 is the
+// Monday on/before Jan 4th, per the ISO 8601 definition.
+function getDateRange(periodType, periodValue) {
+  if (!periodType || !periodValue) return { dateFrom: '', dateTo: '' };
+
+  if (periodType === 'week') {
+    const [yearStr, weekStr] = periodValue.split('-W');
+    const year = parseInt(yearStr, 10);
+    const week = parseInt(weekStr, 10);
+    if (!year || !week) return { dateFrom: '', dateTo: '' };
+    const jan4 = new Date(Date.UTC(year, 0, 4));
+    const jan4Day = jan4.getUTCDay() || 7;
+    const week1Monday = new Date(jan4);
+    week1Monday.setUTCDate(jan4.getUTCDate() - jan4Day + 1);
+    const start = new Date(week1Monday);
+    start.setUTCDate(week1Monday.getUTCDate() + (week - 1) * 7);
+    const end = new Date(start);
+    end.setUTCDate(start.getUTCDate() + 6);
+    end.setUTCHours(23, 59, 59, 999);
+    return { dateFrom: start.toISOString(), dateTo: end.toISOString() };
+  }
+
+  if (periodType === 'month') {
+    const [yearStr, monthStr] = periodValue.split('-');
+    const year = parseInt(yearStr, 10);
+    const month = parseInt(monthStr, 10);
+    if (!year || !month) return { dateFrom: '', dateTo: '' };
+    const start = new Date(Date.UTC(year, month - 1, 1));
+    const end = new Date(Date.UTC(year, month, 0, 23, 59, 59, 999));
+    return { dateFrom: start.toISOString(), dateTo: end.toISOString() };
+  }
+
+  if (periodType === 'year') {
+    const year = parseInt(periodValue, 10);
+    if (!year) return { dateFrom: '', dateTo: '' };
+    const start = new Date(Date.UTC(year, 0, 1));
+    const end = new Date(Date.UTC(year, 11, 31, 23, 59, 59, 999));
+    return { dateFrom: start.toISOString(), dateTo: end.toISOString() };
+  }
+
+  return { dateFrom: '', dateTo: '' };
+}
+
 export default function BookList() {
   const { user } = useAuth();
   const [records, setRecords] = useState([]);
@@ -40,17 +83,48 @@ export default function BookList() {
   const [sortBy, setSortBy] = useState('CreatedAt');
   const [sortDir, setSortDir] = useState('desc');
 
+  const [periodType, setPeriodType] = useState('');
+  const [periodValue, setPeriodValue] = useState('');
+  const [exporting, setExporting] = useState(false);
+
+  const { dateFrom, dateTo } = useMemo(() => getDateRange(periodType, periodValue), [periodType, periodValue]);
+
   const query = useMemo(
     () => ({
       q,
       ...filters,
+      dateFrom,
+      dateTo,
       page,
       pageSize: PAGE_SIZE,
       sortBy,
       sortDir,
     }),
-    [q, filters, page, sortBy, sortDir]
+    [q, filters, dateFrom, dateTo, page, sortBy, sortDir]
   );
+
+  const updatePeriodType = (type) => {
+    setPeriodType(type);
+    setPeriodValue('');
+    setPage(1);
+  };
+
+  const updatePeriodValue = (value) => {
+    setPeriodValue(value);
+    setPage(1);
+  };
+
+  const handleExport = async () => {
+    setExporting(true);
+    try {
+      const res = await api.get(`/books${toQueryString({ ...query, page: 1, pageSize: 5000 })}`);
+      exportCsv(res.records);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setExporting(false);
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -105,8 +179,8 @@ export default function BookList() {
           <h1 className="page-title">Books</h1>
         </div>
         <div className="flex gap-2">
-          <button className="btn-secondary" onClick={() => exportCsv(records)} disabled={records.length === 0}>
-            Export CSV
+          <button className="btn-secondary" onClick={handleExport} disabled={exporting || total === 0}>
+            {exporting ? 'Exporting…' : 'Export CSV'}
           </button>
           {can(user, 'edit') && (
             <Link to="/books/new" className="btn-primary">
@@ -175,6 +249,42 @@ export default function BookList() {
               </option>
             ))}
           </select>
+        </div>
+        <div className="flex flex-wrap items-center gap-3 border-t border-gray-100 pt-3">
+          <span className="text-xs font-medium uppercase tracking-wide text-gray-500">Created</span>
+          <select className="input w-auto" value={periodType} onChange={(e) => updatePeriodType(e.target.value)}>
+            <option value="">All Time</option>
+            <option value="week">By Week</option>
+            <option value="month">By Month</option>
+            <option value="year">By Year</option>
+          </select>
+          {periodType === 'week' && (
+            <input
+              type="week"
+              className="input w-auto"
+              value={periodValue}
+              onChange={(e) => updatePeriodValue(e.target.value)}
+            />
+          )}
+          {periodType === 'month' && (
+            <input
+              type="month"
+              className="input w-auto"
+              value={periodValue}
+              onChange={(e) => updatePeriodValue(e.target.value)}
+            />
+          )}
+          {periodType === 'year' && (
+            <input
+              type="number"
+              className="input w-auto"
+              placeholder="e.g. 2026"
+              min="2000"
+              max="2100"
+              value={periodValue}
+              onChange={(e) => updatePeriodValue(e.target.value)}
+            />
+          )}
         </div>
       </div>
 

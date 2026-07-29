@@ -70,9 +70,10 @@ router.get('/trash', requireRole('Admin'), async (req, res) => {
 
 router.get('/', async (req, res) => {
   try {
-    const { q, language, genre, targetAudience, publishingType, status, sortBy, sortDir } = req.query;
+    const { q, language, genre, targetAudience, publishingType, status, dateFrom, dateTo, sortBy, sortDir } =
+      req.query;
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
-    const pageSize = Math.min(200, Math.max(1, parseInt(req.query.pageSize, 10) || 25));
+    const pageSize = Math.min(5000, Math.max(1, parseInt(req.query.pageSize, 10) || 25));
     const result = await listBooks({
       q,
       language,
@@ -80,6 +81,8 @@ router.get('/', async (req, res) => {
       targetAudience,
       publishingType,
       status,
+      dateFrom,
+      dateTo,
       page,
       pageSize,
       sortBy: sortBy || 'CreatedAt',

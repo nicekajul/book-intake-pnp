@@ -11,6 +11,8 @@ export async function listBooks({
   targetAudience,
   publishingType,
   status,
+  dateFrom,
+  dateTo,
   includeDeleted = false,
   page = 1,
   pageSize = 25,
@@ -27,6 +29,15 @@ export async function listBooks({
   if (targetAudience) records = records.filter((r) => r.TargetAudience === targetAudience);
   if (publishingType) records = records.filter((r) => r.PublishingType === publishingType);
   if (status) records = records.filter((r) => r.Status === status);
+
+  if (dateFrom) {
+    const from = new Date(dateFrom).getTime();
+    records = records.filter((r) => r.CreatedAt && new Date(r.CreatedAt).getTime() >= from);
+  }
+  if (dateTo) {
+    const to = new Date(dateTo).getTime();
+    records = records.filter((r) => r.CreatedAt && new Date(r.CreatedAt).getTime() <= to);
+  }
 
   if (q) {
     const needle = q.toLowerCase();
