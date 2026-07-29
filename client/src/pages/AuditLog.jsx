@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, toQueryString } from '../lib/api.js';
 
-const ACTIONS = ['CREATE', 'UPDATE', 'DELETE', 'RESTORE', 'LOGIN', 'LOGIN_FAILED'];
+const ACTIONS = ['CREATE', 'UPDATE', 'DELETE', 'RESTORE', 'LOGIN', 'LOGIN_FAILED', 'PASSWORD_RESET'];
 
 export default function AuditLog() {
   const [entries, setEntries] = useState([]);

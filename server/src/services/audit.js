@@ -49,6 +49,13 @@ export async function logRestore(actorEmail, recordId, notes = 'Restored from tr
   await appendRow(TABS.AUDIT, { ...baseEntry(actorEmail, 'RESTORE', recordId), Notes: notes });
 }
 
+export async function logPasswordReset(actorEmail, targetEmail) {
+  await appendRow(TABS.AUDIT, {
+    ...baseEntry(actorEmail, 'PASSWORD_RESET', targetEmail),
+    Notes: `Password reset for ${targetEmail}`,
+  });
+}
+
 export async function logLogin(email, success) {
   await appendRow(TABS.AUDIT, {
     ...baseEntry(email, success ? 'LOGIN' : 'LOGIN_FAILED', ''),

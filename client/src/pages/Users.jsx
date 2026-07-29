@@ -57,6 +57,21 @@ export default function Users() {
     }
   };
 
+  const resetPassword = async (u) => {
+    const password = window.prompt(`New password for ${u.Email} (min 8 characters):`);
+    if (!password) return;
+    if (password.length < 8) {
+      toast.error('Password must be at least 8 characters.');
+      return;
+    }
+    try {
+      await api.post(`/users/${u.Email}/reset-password`, { password });
+      toast.success(`Password reset for ${u.Email}.`);
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
   return (
     <div>
       <p className="eyebrow mb-1">Admin</p>
@@ -119,12 +134,13 @@ export default function Users() {
                 <th className="px-4 py-3">Email</th>
                 <th className="px-4 py-3">Role</th>
                 <th className="px-4 py-3">Active</th>
+                <th className="px-4 py-3">Password</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
               {loading && (
                 <tr>
-                  <td colSpan={4} className="px-4 py-8 text-center text-gray-400">
+                  <td colSpan={5} className="px-4 py-8 text-center text-gray-400">
                     Loading…
                   </td>
                 </tr>
@@ -153,6 +169,11 @@ export default function Users() {
                         onClick={() => toggleActive(u)}
                       >
                         {u.IsActive ? 'Deactivate' : 'Activate'}
+                      </button>
+                    </td>
+                    <td className="px-4 py-3">
+                      <button className="btn-secondary" onClick={() => resetPassword(u)}>
+                        Reset Password
                       </button>
                     </td>
                   </tr>

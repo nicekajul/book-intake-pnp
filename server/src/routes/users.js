@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { listUsers, getUserByEmail, createUser, updateUser } from '../services/users.js';
+import { logPasswordReset } from '../services/audit.js';
 
 const router = Router();
 router.use(requireAuth, requireRole('Admin'));
@@ -84,6 +85,31 @@ router.patch('/:email', async (req, res) => {
   } catch (err) {
     console.error('Update user error:', err);
     res.status(500).json({ error: 'Failed to update user' });
+  }
+});
+
+const resetPasswordSchema = z.object({
+  password: z.string().min(8, 'Password must be at least 8 characters'),
+});
+
+router.post('/:email/reset-password', async (req, res) => {
+  const parsed = resetPasswordSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid input' });
+  }
+  const email = req.params.email.trim().toLowerCase();
+  try {
+    const existing = await getUserByEmail(email);
+    if (!existing) return res.status(404).json({ error: 'User not found' });
+
+    const rounds = Number(process.env.BCRYPT_ROUNDS || 12);
+    const passwordHash = await bcrypt.hash(parsed.data.password, rounds);
+    await updateUser(email, { PasswordHash: passwordHash });
+    await logPasswordReset(req.user.email, email);
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('Reset password error:', err);
+    res.status(500).json({ error: 'Failed to reset password' });
   }
 });
 
